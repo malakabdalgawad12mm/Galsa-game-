@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مفتش الموقع | تحدي جلسة الشباك الخشب</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --card-light: #334155;
+      --accent: #38bdf8; --gold: #fbbf24; --danger: #ef4444;
+      --success: #10b981; --text: #f8fafc; --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100dvh;
+      display: flex; align-items: center; justify-content: center; padding: 12px;
+    }
+    .app {
+      width: 100%; max-width: 460px; background: var(--card);
+      border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 20px;
+      padding: 16px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+    .screen { display: none; }
+    .screen.active { display: block; animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 50%{transform:translateX(6px)} 75%{transform:translateX(-4px)} }
+    .shake { animation: shake 0.3s ease; }
+
+    .badge-top {
+      display: inline-block; background: rgba(56, 189, 248, 0.15); color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35); padding: 5px 12px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 700; margin-bottom: 10px;
+    }
+    h1 { font-size: 1.45rem; line-height: 1.32; margin-bottom: 8px; }
+    .desc { color: var(--muted); font-size: 0.91rem; line-height: 1.55; margin-bottom: 14px; }
+    .input-group { margin-bottom: 14px; }
+    .input-group label { display: block; font-size: 0.84rem; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; }
+    .input-group input {
+      width: 100%; padding: 12px 14px; border-radius: 12px; font-size: 0.98rem;
+      border: 1.5px solid rgba(56, 189, 248, 0.35); background: rgba(15, 23, 42, 0.85);
+      color: #fff; outline: none; user-select: text; -webkit-user-select: text;
+    }
+    .rules-box {
+      background: rgba(15, 23, 42, 0.65); border-radius: 14px; padding: 12px 14px;
+      margin-bottom: 16px; border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    .rule-item { display: flex; align-items: center; gap: 10px; font-size: 0.88rem; margin-bottom: 8px; }
+    .rule-item:last-child { margin-bottom: 0; }
+    .btn {
+      width: 100%; padding: 13px; border: none; border-radius: 14px;
+      font-size: 1.02rem; font-weight: 800; cursor: pointer; touch-action: manipulation;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #082f49; }
+    .btn-success { background: linear-gradient(135deg, #059669, #10b981); color: #022c22; }
+
+    .hud {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(15, 23, 42, 0.75); padding: 10px 14px; border-radius: 14px;
+      margin-bottom: 8px; border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    .timer { font-size: 1.25rem; font-weight: 900; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .timer.low { color: var(--danger); }
+    .progress-dots { display: flex; gap: 6px; }
+    .dot {
+      width: 24px; height: 24px; border-radius: 50%; background: var(--card-light);
+      color: var(--muted); font-size: 0.75rem; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .dot.found { background: var(--success); color: #022c22; }
+    .hint-bar { text-align: center; font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
+
+    .drawing-wrap {
+      position: relative; background: #0b1220; border-radius: 16px;
+      border: 1.5px solid rgba(56, 189, 248, 0.25); overflow: hidden; touch-action: manipulation;
+    }
+    svg { width: 100%; height: auto; display: block; }
+    .hotspot { fill: rgba(255, 255, 255, 0.001); cursor: pointer; pointer-events: all; }
+    .found-ring { fill: rgba(16, 185, 129, 0.22); stroke: #10b981; stroke-width: 2.5; stroke-dasharray: 4 2; pointer-events: none; }
+    .penalty-float {
+      position: absolute; color: #ff6b6b; font-weight: 900; font-size: 1.1rem;
+      pointer-events: none; animation: floatUp 0.8s ease forwards;
+    }
+    @keyframes floatUp { 0%{opacity:1;transform:translate(-50%,-50%)} 100%{opacity:0;transform:translate(-50%,-140%)} }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 400px; background: #1e293b; border: 2px solid var(--success);
+      border-radius: 20px; padding: 18px;
+    }
+    .modal-tag {
+      display: inline-block; background: rgba(16, 185, 129, 0.18); color: var(--success);
+      font-weight: 800; font-size: 0.8rem; padding: 4px 10px; border-radius: 8px; margin-bottom: 8px;
+    }
+    .modal-title { font-size: 1.12rem; font-weight: 800; margin-bottom: 12px; }
+    .info-block {
+      background: rgba(15, 23, 42, 0.7); border-radius: 12px; padding: 10px 12px;
+      margin-bottom: 10px; font-size: 0.87rem; line-height: 1.55;
+    }
+    .info-block strong { display: block; margin-bottom: 3px; font-size: 0.82rem; }
+    .danger-lbl { color: #f87171; }
+    .fix-lbl { color: #34d399; }
+
+    .res-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .result-icon { font-size: 2.4rem; }
+    .rank-title { font-size: 1.2rem; font-weight: 900; }
+    .rank-sub { color: var(--muted); font-size: 0.83rem; line-height: 1.4; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stat-box {
+      background: rgba(15, 23, 42, 0.75); border-radius: 12px; padding: 8px 4px;
+      text-align: center; border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    .stat-val { font-size: 1.15rem; font-weight: 900; color: var(--accent); }
+    .stat-lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    .compare-panel {
+      background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 16px; padding: 10px; margin-bottom: 14px;
+    }
+    .toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .toggle-btn {
+      padding: 8px 6px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.25);
+      background: var(--card); color: var(--muted); font-size: 0.78rem; font-weight: 800; cursor: pointer;
+    }
+    .toggle-btn.active-good { background: rgba(16, 185, 129, 0.2); border-color: var(--success); color: #6ee7b7; }
+    .toggle-btn.active-bad { background: rgba(239, 68, 68, 0.2); border-color: var(--danger); color: #fca5a5; }
+    .rain-btn {
+      width: 100%; padding: 8px; margin-top: 8px; border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc; font-size: 0.84rem; font-weight: 800; cursor: pointer;
+    }
+    .rain-btn.running { background: #0284c7; color: #fff; }
+
+    .honor-box {
+      background: linear-gradient(180deg, rgba(251, 191, 36, 0.12), rgba(15, 23, 42, 0.85));
+      border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 16px; padding: 12px; margin-bottom: 14px;
+    }
+    .honor-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .honor-title { font-size: 0.95rem; font-weight: 900; color: var(--gold); }
+    .refresh-btn { background: rgba(255,255,255,0.08); border: none; color: #cbd5e1; font-size: 0.75rem; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+    .honor-list { display: flex; flex-direction: column; gap: 6px; }
+    .honor-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(15, 23, 42, 0.75); padding: 8px 10px; border-radius: 10px; font-size: 0.85rem;
+    }
+    .honor-row.me { border: 1px solid rgba(56, 189, 248, 0.5); background: rgba(56, 189, 248, 0.12); }
+    .honor-left { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+    .honor-score { font-weight: 900; color: var(--gold); }
+  </style>
+</head>
+<body>
+  <div class="app" id="appBox">
+    <!-- شاشة البداية -->
+    <div class="screen active" id="startScreen">
+      <div class="badge-top">مادة الإنشاء المعماري • تحدي الاستلام</div>
+      <h1>مفتش الموقع 👷‍♂️<br>استلم الشباك الخشب قبل المطر!</h1>
+      <p class="desc">المقاول خلّص تركيب الشباك الخشب (شيش + حلق بإفريز مزدوج + ضلفة مفصلية + جلسة خارجية وداخلية متعشقة)، بس القطاع فيه <strong>5 أخطاء إنشائية</strong>!</p>
+      <div class="input-group">
+        <label for="playerNameInput">اكتب اسمك عشان تدخل لوحة الشرف 🏆</label>
+        <input type="text" id="playerNameInput" maxlength="24" placeholder="مثال: سارة أحمد" />
+      </div>
+      <div class="rules-box">
+        <div class="rule-item"><span>🔍</span><span>اضغط بصباعك على مكان الـ <strong>5 أخطاء</strong> في القطاع.</span></div>
+        <div class="rule-item"><span>⏱️</span><span>معاك <strong>45 ثانية</strong> فقط قبل بداية العاصفة.</span></div>
+        <div class="rule-item"><span>⚠️</span><span>أي ضغطة عشوائية في مكان سليم بتخصم <strong>3 ثواني</strong>!</span></div>
+      </div>
+      <button type="button" class="btn btn-primary" id="btnStart">ابدأ التفتيش الآن 🔍</button>
+    </div>
+
+    <!-- شاشة اللعب -->
+    <div class="screen" id="gameScreen">
+      <div class="hud">
+        <div class="timer" id="timerDisplay">45s</div>
+        <div class="progress-dots">
+          <div class="dot" data-i="0">1</div><div class="dot" data-i="1">2</div>
+          <div class="dot" data-i="2">3</div><div class="dot" data-i="3">4</div><div class="dot" data-i="4">5</div>
+        </div>
+      </div>
+      <div class="hint-bar">اضغط على مكان الأخطاء الـ 5 في قطاع الشباك والجلسات</div>
+      <div class="drawing-wrap" id="drawingWrap">
+        <svg viewBox="0 0 400 430" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(56,189,248,0.07)" stroke-width="1"/>
+            </pattern>
+            <!-- هاتش الطوب المعماري -->
+            <pattern id="brick" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="14" stroke="#f97316" stroke-width="1.5" opacity="0.55"/>
+              <line x1="6" y1="0" x2="6" y2="14" stroke="#f97316" stroke-width="1.5" opacity="0.55"/>
+            </pattern>
+            <!-- هاتش الخشب المعماري -->
+            <pattern id="wood" width="32" height="22" patternUnits="userSpaceOnUse">
+              <path d="M 0 3 Q 16 0 32 3" fill="none" stroke="#fde68a" stroke-width="0.95" opacity="0.55"/>
+              <path d="M 0 7 Q 16 3 32 7" fill="none" stroke="#fbbf24" stroke-width="1.05" opacity="0.65"/>
+              <path d="M 2 12 Q 16 7 30 12 Q 16 16 2 12 Z" fill="none" stroke="#fde68a" stroke-width="1" opacity="0.6"/>
+              <path d="M 7 12 Q 16 9.5 25 12 Q 16 14.5 7 12 Z" fill="none" stroke="#f59e0b" stroke-width="0.95" opacity="0.7"/>
+              <path d="M 0 18 Q 16 21 32 18" fill="none" stroke="#fde68a" stroke-width="0.95" opacity="0.55"/>
+            </pattern>
+            <!-- هاتش الخشب الرأسي للقوائم -->
+            <pattern id="woodVert" width="18" height="32" patternUnits="userSpaceOnUse">
+              <path d="M 3 0 Q 0 16 3 32" fill="none" stroke="#fde68a" stroke-width="0.95" opacity="0.55"/>
+              <path d="M 9 0 Q 13 16 9 32" fill="none" stroke="#fbbf24" stroke-width="1.05" opacity="0.65"/>
+              <path d="M 14 4 Q 10 16 14 28 Q 17 16 14 4 Z" fill="none" stroke="#fde68a" stroke-width="0.95" opacity="0.6"/>
+            </pattern>
+            <!-- هاتش رغوة التثبيت -->
+            <pattern id="foam" width="10" height="10" patternUnits="userSpaceOnUse">
+              <circle cx="3" cy="3" r="2.2" fill="none" stroke="#fde047" stroke-width="1.05" opacity="0.9"/>
+              <circle cx="7.5" cy="7" r="2" fill="none" stroke="#facc15" stroke-width="1.05" opacity="0.9"/>
+            </pattern>
+          </defs>
+
+          <rect width="400" height="430" fill="url(#grid)" />
+          <text x="64" y="28" fill="#38bdf8" font-size="13" font-weight="800" text-anchor="middle">الخارج (المطر) 🌧️</text>
+          <text x="336" y="28" fill="#34d399" font-size="13" font-weight="800" text-anchor="middle">الداخل (الغرفة) 🏠</text>
+          <line x1="200" y1="12" x2="200" y2="42" stroke="rgba(148,163,184,0.2)" stroke-dasharray="3 3"/>
+
+          <!-- ضلفة الشيش (تفريزها ودخولها مع الجلسة بخط سفلي مستقيم بدون كسرات مثل ضلفة الزجاج) -->
+          <g>
+            <rect x="148" y="46" width="30" height="176" fill="none" stroke="#fbbf24" stroke-width="1.2" opacity="0.75"/>
+            <line x1="152" y1="46" x2="152" y2="188" stroke="#fde68a" stroke-width="0.9" opacity="0.6"/>
+            <rect x="154" y="46" width="24" height="18" fill="#78350f" stroke="#fbbf24" stroke-width="1.5"/>
+            <rect x="154" y="46" width="24" height="18" fill="url(#wood)"/>
+            <g transform="translate(166,76) rotate(-48)">
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="#78350f" stroke="#fbbf24" stroke-width="1.3"/>
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="url(#wood)"/>
+            </g>
+            <g transform="translate(166,98) rotate(-48)">
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="#78350f" stroke="#fbbf24" stroke-width="1.3"/>
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="url(#wood)"/>
+            </g>
+            <g transform="translate(166,120) rotate(-48)">
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="#78350f" stroke="#fbbf24" stroke-width="1.3"/>
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="url(#wood)"/>
+            </g>
+            <g transform="translate(166,142) rotate(-48)">
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="#78350f" stroke="#fbbf24" stroke-width="1.3"/>
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="url(#wood)"/>
+            </g>
+            <g transform="translate(166,164) rotate(-48)">
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="#78350f" stroke="#fbbf24" stroke-width="1.3"/>
+              <rect x="-11" y="-3.5" width="22" height="7" rx="3.5" fill="url(#wood)"/>
+            </g>
+            <!-- العارضة السفلية لضلفة الشيش متعشقة داخل الإفريز بخط سفلي مستقيم -->
+            <rect x="148" y="188" width="30" height="34" fill="#78350f" stroke="#fbbf24" stroke-width="1.6"/>
+            <rect x="148" y="188" width="30" height="34" fill="url(#wood)"/>
+            <text x="102" y="96" fill="#fde68a" font-size="11" font-weight="700" text-anchor="middle">ضلفة شيش</text>
+            <line x1="132" y1="93" x2="148" y2="93" stroke="#94a3b8"/>
+          </g>
+
+          <!-- ضلفة مفصلية زجاج -->
+          <g>
+            <rect x="226" y="46" width="5" height="142" fill="rgba(56,189,248,0.4)" stroke="#7dd3fc" stroke-width="1.2"/>
+            <rect x="212" y="188" width="34" height="34" fill="#78350f" stroke="#fbbf24" stroke-width="1.6"/>
+            <rect x="212" y="188" width="34" height="34" fill="url(#woodVert)"/>
+            <text x="316" y="88" fill="#cbd5e1" font-size="11" font-weight="700" text-anchor="middle">ضلفة مفصلية</text>
+            <text x="316" y="102" fill="#7dd3fc" font-size="9.5" text-anchor="middle">(زجاج)</text>
+            <line x1="234" y1="88" x2="276" y2="88" stroke="#94a3b8"/>
+          </g>
+
+          <!-- الجلسة الخارجية + قاعدة الحلق بإفريز مستقيم لضلفة الشيش -->
+          <polygon points="68,224 148,224 148,222 178,222 178,208 190,208 190,215 200,215 200,208 212,208 212,222 246,222 246,198 262,198 262,244 238,244 238,260 68,260" fill="#92400e" stroke="#fbbf24" stroke-width="1.8"/>
+          <polygon points="68,224 148,224 148,222 178,222 178,208 190,208 190,215 200,215 200,208 212,208 212,222 246,222 246,198 262,198 262,244 238,244 238,260 68,260" fill="url(#wood)"/>
+
+          <!-- خط يوضح أفقية الجلسة الخارجية -->
+          <line x1="72" y1="216" x2="142" y2="216" stroke="#f87171" stroke-width="1.6"/>
+          <line x1="72" y1="213" x2="72" y2="219" stroke="#f87171" stroke-width="1.6"/>
+          <line x1="142" y1="213" x2="142" y2="219" stroke="#f87171" stroke-width="1.6"/>
+          <text x="36" y="236" fill="#fde68a" font-size="10.2" font-weight="700" text-anchor="middle">جلسة خارجية</text>
+          <line x1="63" y1="233" x2="68" y2="233" stroke="#94a3b8"/>
+
+          <!-- الجلسة الداخلية -->
+          <polygon points="238,244 262,244 262,242 346,242 346,258 277,258 277,260 238,260" fill="#92400e" stroke="#fbbf24" stroke-width="1.8"/>
+          <polygon points="238,244 262,244 262,242 346,242 346,258 277,258 277,260 238,260" fill="url(#wood)"/>
+          <path d="M 262,226 Q 274,226 274,242 L 262,242 Z" fill="#b45309" stroke="#fbbf24" stroke-width="1.4"/>
+          <text x="352" y="226" fill="#fde68a" font-size="10.2" font-weight="700" text-anchor="middle">جلسة داخلية</text>
+          <line x1="334" y1="242" x2="344" y2="230" stroke="#94a3b8"/>
+
+          <!-- حائط مباني -->
+          <rect x="135" y="260" width="130" height="148" fill="#7c2d12" stroke="#fb923c" stroke-width="1.8"/>
+          <rect x="135" y="260" width="130" height="148" fill="url(#brick)"/>
+          <text x="200" y="336" fill="#ffedd5" font-size="11.5" font-weight="800" text-anchor="middle">حائط مباني (طوب)</text>
+
+          <!-- بياض خارجي وداخلي -->
+          <rect x="123" y="260" width="12" height="148" fill="#64748b" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text x="64" y="330" fill="#94a3b8" font-size="10.5" text-anchor="middle">بياض خارجي</text>
+          <line x1="98" y1="327" x2="122" y2="327" stroke="#94a3b8"/>
+
+          <rect x="265" y="258" width="12" height="150" fill="#64748b" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text x="336" y="330" fill="#94a3b8" font-size="10.5" text-anchor="middle">بياض داخلي</text>
+          <line x1="278" y1="327" x2="300" y2="327" stroke="#94a3b8"/>
+
+          <g id="foundMarkers"></g>
+
+          <!-- مناطق الأخطاء الـ 5 -->
+          <rect class="hotspot" data-flaw="0" x="66" y="248" width="38" height="26" rx="6"/>
+          <rect class="hotspot" data-flaw="1" x="68" y="206" width="80" height="38" rx="6"/>
+          <rect class="hotspot" data-flaw="2" x="104" y="252" width="36" height="34" rx="6"/>
+          <rect class="hotspot" data-flaw="3" x="142" y="248" width="124" height="24" rx="8"/>
+          <rect class="hotspot" data-flaw="4" x="176" y="168" width="38" height="44" rx="8"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- شاشة النتيجة -->
+    <div class="screen" id="resultScreen">
+      <div class="res-header">
+        <div class="result-icon" id="resIcon">🏆</div>
+        <div>
+          <div class="rank-title" id="resTitle">استشاري أول معتمد</div>
+          <div class="rank-sub" id="resSub">كشفت كل أخطاء المقاول في وقت قياسي!</div>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-val" id="statFound">5/5</div><div class="stat-lbl">الأخطاء</div></div>
+        <div class="stat-box"><div class="stat-val" id="statTime">18s</div><div class="stat-lbl">الوقت</div></div>
+        <div class="stat-box"><div class="stat-val" id="statScore" style="color:#fbbf24;">920</div><div class="stat-lbl">النقاط</div></div>
+      </div>
+
+      <div class="compare-panel">
+        <div class="toggle-row">
+          <button type="button" class="toggle-btn active-good" id="btnShowGood">القطاع الصحيح بعد التصحيح ✅</button>
+          <button type="button" class="toggle-btn" id="btnShowBad">القطاع الخاطئ ❌</button>
+        </div>
+        <div class="drawing-wrap">
+          <svg viewBox="0 0 400 375" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="375" fill="url(#grid)" />
+            <text x="64" y="22" fill="#38bdf8" font-size="11.5" font-weight="800" text-anchor="middle">الخارج (المطر) 🌧️</text>
+            <text x="336" y="22" fill="#34d399" font-size="11.5" font-weight="800" text-anchor="middle">الداخل (الغرفة) 🏠</text>
+
+            <!-- حائط مباني -->
+            <rect x="135" y="238" width="130" height="124" fill="#7c2d12" stroke="#fb923c" stroke-width="1.6"/>
+            <rect x="135" y="238" width="130" height="124" fill="url(#brick)"/>
+            <text x="200" y="302" fill="#ffedd5" font-size="11" font-weight="800" text-anchor="middle">حائط مباني (طوب)</text>
+
+            <!-- بياض داخلي واصل للجلسة الداخلية -->
+            <rect x="265" y="224" width="12" height="138" fill="#64748b" stroke="#cbd5e1" stroke-width="1.1"/>
+
+            <!-- طبقة القطاع الصحيح -->
+            <g id="goodLayer">
+              <!-- بياض خارجي يبدأ من حد الدفينة المشطوف -->
+              <polygon points="123,256 135,260 135,362 123,362" fill="#64748b" stroke="#cbd5e1" stroke-width="1.1"/>
+
+              <!-- مسافة 1 سم خلوص برغوة تثبيت بين الحائط والجلسات -->
+              <rect x="135" y="226" width="130" height="12" fill="rgba(250, 204, 21, 0.24)" stroke="#facc15" stroke-width="1.1"/>
+              <rect x="135" y="226" width="130" height="12" fill="url(#foam)"/>
+              <text x="334" y="264" fill="#fde047" font-size="9" font-weight="800" text-anchor="middle">1 سم خلوص</text>
+              <text x="334" y="275" fill="#fde047" font-size="9" font-weight="800" text-anchor="middle">برغوة تثبيت</text>
+              <polyline points="298,266 280,266 265,232" fill="none" stroke="#fde047" stroke-width="1.2"/>
+
+              <!-- الدفينة الخشب واصلة للجلسة وحدها مع البياض الخارجي مشطوف -->
+              <polygon points="123,226 135,226 135,260 123,256" fill="#92400e" stroke="#34d399" stroke-width="1.6"/>
+              <polygon points="123,226 135,226 135,260 123,256" fill="url(#wood)"/>
+              <line x1="123" y1="226" x2="135" y2="260" stroke="#fef3c7" stroke-width="1.35"/>
+              <line x1="135" y1="226" x2="123" y2="256" stroke="#fef3c7" stroke-width="1.35"/>
+              <text x="60" y="274" fill="#34d399" font-size="9.5" font-weight="900" text-anchor="middle">دفينة خشب ✅</text>
+              <polyline points="92,270 112,270 129,246" fill="none" stroke="#34d399" stroke-width="1.2"/>
+
+              <!-- الجلسة الخارجية: الميل كما هو، وباقي الخط السفلي مستقيم باستثناء زور المطر -->
+              <polygon points="68,196 148,186 148,188 178,188 178,174 190,174 190,181 200,181 200,174 212,174 212,188 246,188 246,164 262,164 262,210 238,210 238,226 86,226 86,220 78,220 78,226 68,226" fill="#92400e" stroke="#fbbf24" stroke-width="1.7"/>
+              <polygon points="68,196 148,186 148,188 178,188 178,174 190,174 190,181 200,181 200,174 212,174 212,188 246,188 246,164 262,164 262,210 238,210 238,226 86,226 86,220 78,220 78,226 68,226" fill="url(#wood)"/>
+
+              <!-- سهم ميل الجلسة الخارجية -->
+              <line x1="142" y1="178" x2="74" y2="187" stroke="#34d399" stroke-width="1.8"/>
+              <polygon points="70,187.5 78,183 79,190" fill="#34d399"/>
+              <text x="102" y="170" fill="#34d399" font-size="9" font-weight="800" text-anchor="middle">ميل للخارج 2% - 5%</text>
+
+              <!-- تسمية الجلسة الخارجية وزور المطر -->
+              <text x="48" y="246" fill="#38bdf8" font-size="9.5" font-weight="900" text-anchor="middle">زور المطر</text>
+              <polyline points="72,243 82,243 82,223" fill="none" stroke="#38bdf8" stroke-width="1.2"/>
+              <text x="36" y="212" fill="#fde68a" font-size="9.2" font-weight="800" text-anchor="middle">جلسة خارجية</text>
+
+              <!-- الجلسة الداخلية بخط سفلي مستقيم بدون كسرات وواصلة للبياض الداخلي -->
+              <polygon points="238,210 262,210 262,208 346,208 346,224 238,224" fill="#92400e" stroke="#fbbf24" stroke-width="1.7"/>
+              <polygon points="238,210 262,210 262,208 346,208 346,224 238,224" fill="url(#wood)"/>
+              <path d="M 262,192 Q 274,192 274,208 L 262,208 Z" fill="#b45309" stroke="#fbbf24" stroke-width="1.3"/>
+              <text x="348" y="196" fill="#fde68a" font-size="9.5" font-weight="800" text-anchor="middle">جلسة داخلية</text>
+
+              <!-- ضلفة الشيش -->
+              <rect x="148" y="42" width="30" height="146" fill="none" stroke="#fbbf24" stroke-width="1.1" opacity="0.75"/>
+              <rect x="154" y="42" width="24" height="16" fill="#78350f" stroke="#fbbf24" stroke-width="1.4"/>
+              <rect x="154" y="42" width="24" height="16" fill="url(#wood)"/>
+              <g transform="translate(166,70) rotate(-48)">
+                <rect x="-10" y="-3.2" width="20" height="6.4" rx="3.2" fill="#78350f" stroke="#fbbf24" stroke-width="1.2"/>
+                <rect x="-10" y="-3.2" width="20" height="6.4" rx="3.2" fill="url(#wood)"/>
+              </g>
+              <g transform="translate(166,90) rotate(-48)">
+                <rect x="-10" y="-3.2" width="20" height="6.4" rx="3.2" fill="#78350f" stroke="#fbbf24" stroke-width="1.2"/>
+                <rect x="-10" y="-3.2" width="20" height="6.4" rx="3.2" fill="url(#wood)"/>
+              </g>
+              <g transform="translate(166,110) rotate(-48)">
+                <rect x="-10" y="-3.2" width="20" height="6.4" rx="3.2" fill="#78350f" stroke="#fbbf24" stroke-width="1.2"/>
+                <rect x="-10" y="-3.2" width="20" height="6.4" rx="3.2" fill="url(#wood)"/>
+              </g>
+              <g transform="translate(166,130) rotate(-48)">
+                <rect x="-10" y="-3.2" width="20" height="6.4" rx="3.2" fill="#78350f" stroke="#fbbf24" stroke-width="1.2"/>
+                <rect x="-10" y="-3.2" width="20" height="6.4" rx="3.2" fill="url(#wood)"/>
+              </g>
+              <rect x="148" y="154" width="30" height="34" fill="#78350f" stroke="#fbbf24" stroke-width="1.5"/>
+              <rect x="148" y="154" width="30" height="34" fill="url(#wood)"/>
+              <text x="104" y="84" fill="#fde68a" font-size="9.5" font-weight="700" text-anchor="middle">ضلفة شيش</text>
+              <line x1="130" y1="81" x2="148" y2="81" stroke="#94a3b8"/>
+
+              <!-- درفة زجاج -->
+              <rect x="226" y="42" width="5" height="112" fill="rgba(56,189,248,0.4)" stroke="#7dd3fc" stroke-width="1.1"/>
+              <rect x="212" y="154" width="34" height="34" fill="#78350f" stroke="#fbbf24" stroke-width="1.5"/>
+              <rect x="212" y="154" width="34" height="34" fill="url(#woodVert)"/>
+              <text x="322" y="72" fill="#7dd3fc" font-size="9.5" font-weight="800" text-anchor="middle">درفة زجاج</text>
+              <line x1="231" y1="69" x2="292" y2="69" stroke="#94a3b8"/>
+
+              <!-- طريدة خشب -->
+              <polygon points="178,166 212,140 212,174 200,174 200,181 190,181 190,174 178,174" fill="#b45309" stroke="#34d399" stroke-width="1.6"/>
+              <polygon points="178,166 212,140 212,174 200,174 200,181 190,181 190,174 178,174" fill="url(#wood)"/>
+              <text x="322" y="116" fill="#34d399" font-size="9.5" font-weight="900" text-anchor="middle">طريدة خشب ✅</text>
+              <polyline points="292,116 242,116 198,152" fill="none" stroke="#34d399" stroke-width="1.2"/>
+            </g>
+
+            <!-- القطاع الخاطئ للمقارنة -->
+            <g id="badLayer" style="display:none;">
+              <rect x="123" y="238" width="12" height="124" fill="#64748b" stroke="#cbd5e1" stroke-width="1.1"/>
+              <polygon points="68,202 148,202 148,204 164,204 164,198 178,198 178,186 212,186 212,200 246,200 246,176 262,176 262,222 238,222 238,238 68,238" fill="#92400e" stroke="#fbbf24" stroke-width="1.6"/>
+              <polygon points="68,202 148,202 148,204 164,204 164,198 178,198 178,186 212,186 212,200 246,200 246,176 262,176 262,222 238,222 238,238 68,238" fill="url(#wood)"/>
+              <polygon points="238,222 262,222 262,220 346,220 346,236 277,236 277,238 238,238" fill="#92400e" stroke="#fbbf24" stroke-width="1.6"/>
+              <polygon points="238,222 262,222 262,220 346,220 346,236 277,236 277,238 238,238" fill="url(#wood)"/>
+              <rect x="148" y="42" width="30" height="162" fill="#78350f" stroke="#fbbf24" stroke-width="1.4"/>
+              <rect x="148" y="42" width="30" height="162" fill="url(#wood)"/>
+              <rect x="212" y="166" width="34" height="34" fill="#78350f" stroke="#fbbf24" stroke-width="1.4"/>
+              <rect x="212" y="166" width="34" height="34" fill="url(#woodVert)"/>
+              <rect x="226" y="42" width="5" height="124" fill="rgba(56,189,248,0.4)" stroke="#7dd3fc" stroke-width="1.1"/>
+
+              <text x="322" y="144" fill="#f87171" font-size="9.5" font-weight="800" text-anchor="middle">بدون طريدة بين الضلفتين ❌</text>
+              <text x="68" y="188" fill="#f87171" font-size="9.2" font-weight="800" text-anchor="middle">أفقية (بدون ميل)</text>
+              <text x="64" y="254" fill="#f87171" font-size="9.2" font-weight="800" text-anchor="middle">بدون زور المطر</text>
+              <text x="64" y="270" fill="#fca5a5" font-size="9" font-weight="800" text-anchor="middle">بدون دفينة وبدون خلوص</text>
+            </g>
+            <g id="rainSimLayer"></g>
+          </svg>
+        </div>
+        <button type="button" class="rain-btn" id="rainSimBtn">تشغيل محاكاة سقوط المطر 🌧️</button>
+      </div>
+
+      <div class="honor-box">
+        <div class="honor-head">
+          <div class="honor-title">🏆 لوحة الشرف (Honor Board - Top 3)</div>
+          <button type="button" class="refresh-btn" id="btnRefreshBoard">تحديث 🔄</button>
+        </div>
+        <div class="honor-list" id="honorList"></div>
+      </div>
+
+      <button type="button" class="btn btn-primary" id="btnRestart">العب تاني / تحدّى زميلك 🔄</button>
+    </div>
+  </div>
+
+  <!-- نافذة شرح الخطأ -->
+  <div class="modal-overlay" id="flawModal">
+    <div class="modal-card">
+      <div class="modal-tag" id="modalBadge">خطأ إنشائي</div>
+      <div class="modal-title" id="modalTitle"></div>
+      <div class="info-block"><strong class="danger-lbl">⚠️ الكارثة في الموقع:</strong><span id="modalDisaster"></span></div>
+      <div class="info-block"><strong class="fix-lbl">✅ التصحيح الهندسي:</strong><span id="modalFix"></span></div>
+      <button type="button" class="btn btn-success" id="modalNextBtn">كمّل التفتيش ←</button>
+    </div>
+  </div>
+
+  <script>
+    var SHEET_API_URL = "";
+
+    var FLAWS = [
+      {
+        title: "عدم وجود زور المطر في بطنية الجلسة الخارجية",
+        disaster: "الجلسة الخارجية بارزة عن الواجهة لكن بدون حفر زور المطر أسفلها! مياه المطر هتتعلق بسطح الجلسة السفلي وتزحف بالخاصية الشعرية لحد ما تنزل على البياض الخارجي وتسبب رطوبة وتقشّر الدهان.",
+        fix: "حفر زور المطر في بطنية الجزء البارز من الجلسة الخارجية لقطع مسار المياه ومنع زحفها على الحائط.",
+        cx: 85, cy: 260
+      },
+      {
+        title: "الجلسة الخارجية أفقية تماماً (يجب أن تميل للخارج)",
+        disaster: "المقاول ركّب الجلسة الخارجية أفقية تماماً بدون ميل! مياه الأمطار هتتجمع فوق الجلسة بدل ما تتصرف للخارج، ومع الرياح هتتسرب تحت الحلق والضلفة وتسبب تلف الخشب.",
+        fix: "يجب أن تميل الجلسة الخارجية للخارج بنسبة 2% إلى 5% لطرد مياه الأمطار بعيداً عن الشباك.",
+        cx: 108, cy: 224
+      },
+      {
+        title: "عدم وجود الدفينة الخشب أسفل الجلسة الخارجية",
+        disaster: "الجلسة الخارجية بارزة للخارج بدون وجود الدفينة الخشب المثبتة في الوجه الخارجي للحائط أسفلها! مع الوزن والضغط الجلسة هترخّم وتتحرك ويفكّ تثبيتها من الحائط.",
+        fix: "وضع دفينة خشب (موضحة بعلامة X) أسفل الجلسة الخارجية وملاصقة للوجه الخارجي للحائط لتثبيت الجلسة بإحكام.",
+        cx: 123, cy: 268
+      },
+      {
+        title: "الجلسة على الحائط مباشرة بدون 1 سم خلوص",
+        disaster: "تم تركيب الجلسة على حائط المباني مباشرة بدون ترك مسافة خلوص! أي حركة أو تمدد للخشب أو عدم استواء في الطوب يسبب إجهادات وشروخ وعدم إحكام التثبيت.",
+        fix: "ترك مسافة 1 سم خلوص برغوة تثبيت بين الحائط والجلسة لاستيعاب التمدد وإحكام التثبيت.",
+        cx: 200, cy: 260
+      },
+      {
+        title: "عدم وجود الطريدة الخشب الكبيرة بين الضلفتين",
+        disaster: "الفراغ بين ضلفة الشيش وضلفة الزجاج مكشوف بدون الطريدة الخشب المائلة المتماسة مع الضلفتين! مياه الأمطار المنحدرة على الزجاج هتتجمع وتتسلل لداخل الحلق والغرفة.",
+        fix: "تركيب الطريدة الخشب الكبيرة المائلة والمتعشقة في الحلق بحيث تكون متماسة تماماً مع ضلفة الشيش وضلفة الزجاج لطرد مياه الأمطار للخارج.",
+        cx: 195, cy: 192
+      }
+    ];
+
+    var playerName = "مهندس زائر", timeLeft = 45, foundSet = new Set(), wrongClicks = 0, timerInterval = null, isPaused = false, rainAnimId = null, compareMode = "good";
+
+    function showScreen(id) {
+      var screens = document.querySelectorAll(".screen");
+      for (var i = 0; i < screens.length; i++) { screens[i].classList.remove("active"); }
+      document.getElementById(id).classList.add("active");
+    }
+
+    function updateTimerUI() {
+      var el = document.getElementById("timerDisplay");
+      el.textContent = timeLeft + "s";
+      if (timeLeft <= 10) el.classList.add("low");
+      else el.classList.remove("low");
+    }
+
+    function startGame() {
+      stopRainSim();
+      playerName = document.getElementById("playerNameInput").value.trim() || "مهندس بدون اسم";
+      timeLeft = 45; foundSet.clear(); wrongClicks = 0; isPaused = false;
+      document.getElementById("foundMarkers").innerHTML = "";
+      var dots = document.querySelectorAll(".dot");
+      for (var i = 0; i < dots.length; i++) { dots[i].classList.remove("found"); }
+      updateTimerUI();
+      showScreen("gameScreen");
+      clearInterval(timerInterval);
+      timerInterval = setInterval(function () {
+        if (isPaused) return;
+        timeLeft--;
+        if (timeLeft <= 0) { timeLeft = 0; updateTimerUI(); endGame(); }
+        else { updateTimerUI(); }
+      }, 1000);
+    }
+
+    function handleFlawFound(idx) {
+      if (!foundSet.has(idx)) {
+        foundSet.add(idx);
+        var dot = document.querySelector('.dot[data-i="' + idx + '"]');
+        if (dot) dot.classList.add("found");
+        var f = FLAWS[idx], ns = "http://www.w3.org/2000/svg";
+        var g = document.createElementNS(ns, "g");
+        var c1 = document.createElementNS(ns, "circle");
+        c1.setAttribute("cx", f.cx); c1.setAttribute("cy", f.cy); c1.setAttribute("r", "17"); c1.setAttribute("class", "found-ring");
+        var c2 = document.createElementNS(ns, "circle");
+        c2.setAttribute("cx", f.cx); c2.setAttribute("cy", f.cy); c2.setAttribute("r", "9.5"); c2.setAttribute("fill", "#10b981");
+        var t = document.createElementNS(ns, "text");
+        t.setAttribute("x", f.cx); t.setAttribute("y", f.cy + 4); t.setAttribute("fill", "#022c22");
+        t.setAttribute("font-size", "11.5"); t.setAttribute("font-weight", "900"); t.setAttribute("text-anchor", "middle");
+        t.textContent = "✓";
+        g.appendChild(c1); g.appendChild(c2); g.appendChild(t);
+        document.getElementById("foundMarkers").appendChild(g);
+      }
+      isPaused = true;
+      var f = FLAWS[idx];
+      document.getElementById("modalBadge").textContent = "تم اكتشاف خطأ (" + foundSet.size + " من 5)";
+      document.getElementById("modalTitle").textContent = f.title;
+      document.getElementById("modalDisaster").textContent = f.disaster;
+      document.getElementById("modalFix").textContent = f.fix;
+      document.getElementById("modalNextBtn").textContent = foundSet.size === 5 ? "عرض القطاع الصحيح ولوحة الشرف 🏆" : "كمّل التفتيش ←";
+      document.getElementById("flawModal").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("flawModal").classList.remove("open");
+      isPaused = false;
+      if (foundSet.size === 5) endGame();
+    }
+
+    function handleWrongTap(clientX, clientY) {
+      wrongClicks++;
+      timeLeft = Math.max(0, timeLeft - 3);
+      updateTimerUI();
+      var app = document.getElementById("appBox");
+      app.classList.remove("shake"); void app.offsetWidth; app.classList.add("shake");
+      var wrap = document.getElementById("drawingWrap"), rect = wrap.getBoundingClientRect();
+      var fl = document.createElement("div");
+      fl.className = "penalty-float"; fl.textContent = "-3s ⚠️";
+      fl.style.left = (clientX - rect.left) + "px"; fl.style.top = (clientY - rect.top) + "px";
+      wrap.appendChild(fl); setTimeout(function () { fl.remove(); }, 800);
+      if (timeLeft <= 0) endGame();
+    }
+
+    function setCompareMode(mode) {
+      compareMode = mode;
+      document.getElementById("goodLayer").style.display = mode === "good" ? "block" : "none";
+      document.getElementById("badLayer").style.display = mode === "bad" ? "block" : "none";
+      document.getElementById("btnShowGood").className = "toggle-btn" + (mode === "good" ? " active-good" : "");
+      document.getElementById("btnShowBad").className = "toggle-btn" + (mode === "bad" ? " active-bad" : "");
+      if (rainAnimId) { stopRainSim(); startRainSim(); }
+    }
+
+    function toggleRain() { if (rainAnimId) stopRainSim(); else startRainSim(); }
+
+    function startRainSim() {
+      var layer = document.getElementById("rainSimLayer"), btn = document.getElementById("rainSimBtn");
+      btn.classList.add("running"); btn.textContent = "إيقاف محاكاة المطر ⏹️";
+      var ns = "http://www.w3.org/2000/svg";
+      var skyStreaks = [];
+      var surfaceDrops = [];
+
+      for (var i = 0; i < 26; i++) {
+        var ln = document.createElementNS(ns, "line");
+        ln.setAttribute("stroke", compareMode === "good" ? "#7dd3fc" : "#fca5a5");
+        ln.setAttribute("stroke-width", (i % 3 === 0) ? "1.6" : "1.1");
+        ln.setAttribute("stroke-linecap", "round");
+        ln.setAttribute("opacity", (0.35 + (i % 4) * 0.15).toFixed(2));
+        layer.appendChild(ln);
+        skyStreaks.push({
+          el: ln,
+          x0: 8 + (i * 17) % 138,
+          y0: 25 + (i * 29) % 180,
+          len: 12 + (i % 3) * 5,
+          spd: 2.6 + (i % 4) * 0.45
+        });
+      }
+
+      for (var j = 0; j < 10; j++) {
+        var c = document.createElementNS(ns, "circle");
+        c.setAttribute("r", "3");
+        c.setAttribute("fill", compareMode === "good" ? "#38bdf8" : "#ef4444");
+        layer.appendChild(c);
+        surfaceDrops.push({ el: c, t: j / 10, lane: j % 2 });
+      }
+
+      function tick() {
+        for (var i = 0; i < skyStreaks.length; i++) {
+          var s = skyStreaks[i];
+          s.x0 += s.spd * 0.36;
+          s.y0 += s.spd;
+          if (s.y0 > 350 || s.x0 > 148) {
+            s.x0 = 6 + ((i * 23) % 118);
+            s.y0 = 26;
+          }
+          var dx = s.len * 0.36, dy = s.len;
+          s.el.setAttribute("x1", s.x0);
+          s.el.setAttribute("y1", s.y0);
+          s.el.setAttribute("x2", s.x0 + dx);
+          s.el.setAttribute("y2", s.y0 + dy);
+        }
+
+        for (var j = 0; j < surfaceDrops.length; j++) {
+          var d = surfaceDrops[j];
+          d.t = (d.t + 0.0085) % 1;
+          var x, y;
+          if (compareMode === "good") {
+            if (d.lane === 0) {
+              if (d.t < 0.35) { var p = d.t / 0.35; x = 126 + p * 18; y = 40 + p * 146; }
+              else if (d.t < 0.68) { var p = (d.t - 0.35) / 0.33; x = 144 - p * 64; y = 186 + p * 9; }
+              else { var p = (d.t - 0.68) / 0.32; x = 80; y = 226 + p * 135; }
+            } else {
+              if (d.t < 0.38) { var p = d.t / 0.38; x = 194 + p * 18; y = 45 + p * 95; }
+              else if (d.t < 0.72) { var p = (d.t - 0.38) / 0.34; x = 212 - p * 132; y = 140 + p * 55; }
+              else { var p = (d.t - 0.72) / 0.28; x = 80; y = 226 + p * 135; }
+            }
+          } else {
+            if (d.lane === 0) {
+              if (d.t < 0.32) { var p = d.t / 0.32; x = 104 + p * 16; y = 40 + p * 162; }
+              else if (d.t < 0.50) { var p = (d.t - 0.32) / 0.18; x = 120 - p * 52; y = 202; }
+              else if (d.t < 0.62) { var p = (d.t - 0.50) / 0.12; x = 68; y = 202 + p * 36; }
+              else if (d.t < 0.76) { var p = (d.t - 0.62) / 0.14; x = 68 + p * 55; y = 238; }
+              else { var p = (d.t - 0.76) / 0.24; x = 123; y = 238 + p * 120; }
+            } else {
+              if (d.t < 0.48) { var p = d.t / 0.48; x = 184 + p * 26; y = 45 + p * 141; }
+              else { var p = (d.t - 0.48) / 0.52; x = 210 + p * 95; y = 186 + p * 34; }
+            }
+          }
+          d.el.setAttribute("cx", x);
+          d.el.setAttribute("cy", y);
+        }
+
+        rainAnimId = requestAnimationFrame(tick);
+      }
+      rainAnimId = requestAnimationFrame(tick);
+    }
+
+    function stopRainSim() {
+      if (rainAnimId) { cancelAnimationFrame(rainAnimId); rainAnimId = null; }
+      document.getElementById("rainSimLayer").innerHTML = "";
+      var btn = document.getElementById("rainSimBtn");
+      btn.classList.remove("running"); btn.textContent = "تشغيل محاكاة سقوط المطر 🌧️";
+    }
+
+    function syncHonorBoard(newEntry) {
+      var list = [];
+      try { list = JSON.parse(localStorage.getItem("sill_honor_board_v2") || "[]"); } catch (e) {}
+      if (newEntry) {
+        list.push(newEntry);
+        list.sort(function (a, b) { return b.score - a.score || a.spent - b.spent; });
+        list = list.slice(0, 10);
+        try { localStorage.setItem("sill_honor_board_v2", JSON.stringify(list)); } catch (e) {}
+      }
+      renderHonor(list.slice(0, 3), newEntry);
+      if (!SHEET_API_URL) return;
+      try {
+        if (newEntry) fetch(SHEET_API_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newEntry) });
+        fetch(SHEET_API_URL).then(function (r) { return r.json(); }).then(function (data) {
+          if (Array.isArray(data)) renderHonor(data.slice(0, 3), newEntry);
+        });
+      } catch (e) {}
+    }
+
+    function renderHonor(topList, me) {
+      var box = document.getElementById("honorList"), medals = ["🥇", "🥈", "🥉"];
+      box.innerHTML = topList.length ? "" : '<div style="text-align:center;color:#94a3b8;font-size:0.82rem;">لا توجد نتائج بعد</div>';
+      for (var i = 0; i < topList.length; i++) {
+        var item = topList[i];
+        var row = document.createElement("div");
+        row.className = "honor-row" + (me && item.name === me.name && item.score === me.score ? " me" : "");
+        row.innerHTML = '<div class="honor-left"><span>' + medals[i] + '</span><span>' + String(item.name).replace(/[<>&"]/g, "") + '</span></div><div class="honor-score">' + item.score + ' نقطة (' + item.spent + 's)</div>';
+        box.appendChild(row);
+      }
+    }
+
+    function endGame() {
+      clearInterval(timerInterval); isPaused = false;
+      var count = foundSet.size, spent = 45 - timeLeft;
+      var score = Math.max(0, (count * 160) + (count > 0 ? timeLeft * 4 : 0) - (wrongClicks * 20));
+      document.getElementById("statFound").textContent = count + "/5";
+      document.getElementById("statTime").textContent = spent + "s";
+      document.getElementById("statScore").textContent = score;
+      var icon = document.getElementById("resIcon"), title = document.getElementById("resTitle"), sub = document.getElementById("resSub");
+      if (count === 5 && spent <= 22) { icon.textContent = "🏆"; title.textContent = "استشاري أول معتمد!"; title.style.color = "#fbbf24"; sub.textContent = "ممتاز يا " + playerName + "! استلمت الشباك بأعلى دقة وفي وقت قياسي."; }
+      else if (count === 5) { icon.textContent = "👷‍♂️"; title.textContent = "مهندس موقع شاطر!"; title.style.color = "#34d399"; sub.textContent = "عاش يا " + playerName + "! كشفت كل الأخطاء الإنشائية قبل الاستلام."; }
+      else { icon.textContent = "🌊"; title.textContent = "المبنى غرق في أول شتوة!"; title.style.color = "#f87171"; sub.textContent = "الوقت خلص وفي أخطاء لسه ما اتكشفتش.. قارن القطاع الصحيح وجرب تاني!"; }
+      setCompareMode("good"); showScreen("resultScreen"); startRainSim();
+      syncHonorBoard({ name: playerName, score: score, spent: spent });
+    }
+
+    document.getElementById("btnStart").addEventListener("click", startGame);
+    document.getElementById("btnRestart").addEventListener("click", startGame);
+    document.getElementById("modalNextBtn").addEventListener("click", closeModal);
+    document.getElementById("btnShowGood").addEventListener("click", function () { setCompareMode("good"); });
+    document.getElementById("btnShowBad").addEventListener("click", function () { setCompareMode("bad"); });
+    document.getElementById("rainSimBtn").addEventListener("click", toggleRain);
+    document.getElementById("btnRefreshBoard").addEventListener("click", function () { syncHonorBoard(null); });
+
+    function processDrawingTap(target, clientX, clientY) {
+      if (isPaused || timeLeft <= 0) return;
+      var el = target, flaw = null, wrap = document.getElementById("drawingWrap");
+      while (el && el !== wrap) {
+        if (el.getAttribute && el.getAttribute("data-flaw") !== null) {
+          flaw = el.getAttribute("data-flaw");
+          break;
+        }
+        el = el.parentNode;
+      }
+      if (flaw !== null) handleFlawFound(Number(flaw));
+      else handleWrongTap(clientX, clientY);
+    }
+
+    var lastTouchTime = 0;
+    document.getElementById("drawingWrap").addEventListener("touchend", function (e) {
+      if (e.changedTouches && e.changedTouches.length > 0) {
+        lastTouchTime = Date.now();
+        e.preventDefault();
+        var t = e.changedTouches[0];
+        processDrawingTap(e.target, t.clientX, t.clientY);
+      }
+    }, { passive: false });
+
+    document.getElementById("drawingWrap").addEventListener("click", function (e) {
+      if (Date.now() - lastTouchTime < 450) return;
+      processDrawingTap(e.target, e.clientX, e.clientY);
+    });
+  </script>
+</body>
+</html>
